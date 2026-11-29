@@ -1,6 +1,5 @@
 {
-  "_note": "SAMPLE DATA for the demo. Edit this file to change counters, fees, OPD rooms, doctors and step wording. Gemini never writes these steps; it only picks a department id from this file.",
-
+  "_note": "SAMPLE DATA for the demo (building letters and OPD numbers are placeholders: replace them with your hospital's real ones). Edit this file to change counters, fees, OPD rooms, doctors and step wording. Placeholders: {counter} {counterNo} {caseFee} {department} {opd} {opdWord} {building} {doctor}. Gemini never writes these steps; it only picks a department id from this file.",
   "hospital": {
     "name": "Demo Government Hospital",
     "caseFee": 20,
@@ -9,33 +8,36 @@
       "mr": "नोंदणी काउंटर",
       "hi": "पंजीकरण काउंटर"
     },
-    "opdWord": { "en": "OPD", "mr": "ओपीडी", "hi": "ओपीडी" }
+    "opdWord": {
+      "en": "OPD",
+      "mr": "ओपीडी",
+      "hi": "ओपीडी"
+    },
+    "counterNo": 3
   },
-
   "steps": {
     "en": [
-      "Please proceed to {counter} No. 3 and stand in the queue to collect your case paper.",
-      "Show your hospital card or file at {counter} No. 3. Pay the registration fee {caseFee} in cash and collect your case paper.",
-      "Proceed to OPD {opd}, Room/Department No. 2, Building A.",
-      "Submit your hospital file to the OPD staff or attendant and wait for your token number to be called.",
-      "Meet Dr. Aditya Sharma when your number is called. Explain your symptoms and share any relevant medical history."
+      "Please proceed to {counter} No. {counterNo} and stand in the queue to collect your case paper.",
+      "Show your hospital card or file at {counter} No. {counterNo}. Pay the registration fee of {caseFee} rupees in cash and collect your case paper.",
+      "Proceed to {department} {opd}, Building {building}.",
+      "Submit your hospital file to the {opdWord} staff or attendant and wait for your token number to be called.",
+      "Meet {doctor} when your number is called. Explain your symptoms and share any relevant medical history."
     ],
     "mr": [
-      "कृपया {counter} क्रमांक ३ वर जा आणि केस पेपर घेण्यासाठी रांगेत उभे रहा.",
-      "काउंटर क्रमांक ३ वर तुमचे हॉस्पिटल कार्ड किंवा फाईल दाखवा. नोंदणीसाठी {caseFee} रोख भरा आणि तुमचा केस पेपर घ्या.",
-      "बिल्डिंग A मधील जनरल मेडिसिन OPD नंबर {opd} मध्ये जा.",
-      "तुमची हॉस्पिटल फाईल OPD मधील कर्मचारी किंवा कंपाउंडर यांच्याकडे जमा करा आणि तुमचा नंबर येईपर्यंत वाट पाहा.",
-      "तुमचा नंबर आल्यावर डॉ. आदित्य शर्मा यांना भेटा. तुम्हाला होत असलेल्या त्रासाबद्दल सांगा आणि तुमचा पूर्वीचा वैद्यकीय इतिहास असल्यास तोही सांगा."
+      "कृपया {counter} क्रमांक {counterNo} वर जा आणि केस पेपर घेण्यासाठी रांगेत उभे रहा.",
+      "{counter} क्रमांक {counterNo} वर तुमचे हॉस्पिटल कार्ड किंवा फाईल दाखवा. नोंदणीसाठी {caseFee} रुपये रोख भरा आणि तुमचा केस पेपर घ्या.",
+      "बिल्डिंग {building} मधील {department}, {opd} मध्ये जा.",
+      "तुमची हॉस्पिटल फाईल {opdWord} मधील कर्मचारी किंवा कंपाउंडर यांच्याकडे जमा करा आणि तुमचा नंबर येईपर्यंत वाट पाहा.",
+      "तुमचा नंबर आल्यावर {doctor} यांना भेटा. तुम्हाला होत असलेल्या त्रासाबद्दल सांगा आणि तुमचा पूर्वीचा वैद्यकीय इतिहास असल्यास तोही सांगा."
     ],
     "hi": [
-      "कृपया {counter} नंबर 3 पर जाएं और केस पेपर लेने के लिए कतार में खड़े हों।",
-      "काउंटर नंबर 3 पर अपना हॉस्पिटल कार्ड या फाइल दिखाएं। रजिस्ट्रेशन के लिए {caseFee} नकद जमा करें और अपना केस पेपर ले लें।",
-      "बिल्डिंग A में जनरल मेडिसिन OPD नंबर {opd} में जाएं।",
-      "अपनी हॉस्पिटल फाइल OPD के कर्मचारी या कंपाउंडर को जमा करें और अपने नंबर के आने तक इंतज़ार करें।",
-      "आपका नंबर आने पर डॉ. आदित्य शर्मा से मिलें। उन्हें अपनी तकलीफ के बारे में बताएं।"
+      "कृपया {counter} नंबर {counterNo} पर जाएं और केस पेपर लेने के लिए कतार में खड़े हों।",
+      "{counter} नंबर {counterNo} पर अपना हॉस्पिटल कार्ड या फाइल दिखाएं। रजिस्ट्रेशन के लिए {caseFee} रुपये नकद जमा करें और अपना केस पेपर ले लें।",
+      "बिल्डिंग {building} में {department}, {opd} में जाएं।",
+      "अपनी हॉस्पिटल फाइल {opdWord} के कर्मचारी या कंपाउंडर को जमा करें और अपने नंबर के आने तक इंतज़ार करें।",
+      "आपका नंबर आने पर {doctor} से मिलें। उन्हें अपनी तकलीफ के बारे में बताएं और पहले की कोई बीमारी या इलाज हो तो वह भी बताएं।"
     ]
   },
-
   "messages": {
     "en": {
       "noSpeech": "I could not hear you well. Please tap and speak again, closer to the phone.",
@@ -56,64 +58,160 @@
       "disclaimer": "यह केवल एक मार्गदर्शन है। डॉक्टर आपकी जाँच करेंगे।"
     }
   },
-
   "emergencyKeywords": [
-    "chest pain", "pain in my chest", "breathless", "trouble breathing", "difficulty breathing",
-    "can't breathe", "cannot breathe", "heavy bleeding", "bleeding a lot", "fainted", "fainting",
-    "unconscious", "seizure", "stroke", "face drooping", "slurred speech",
-    "सीने में दर्द", "छाती में दर्द", "सांस नहीं", "साँस नहीं", "सांस लेने में तकलीफ", "बेहोश", "दौरा पड़", "बहुत खून",
-    "छातीत दुखत", "छातीत दुखणे", "छातीत दुखतंय", "श्वास घेता येत नाही", "दम लागतो", "बेशुद्ध", "खूप रक्तस्राव", "खूप रक्त"
+    "chest pain",
+    "pain in my chest",
+    "breathless",
+    "trouble breathing",
+    "difficulty breathing",
+    "can't breathe",
+    "cannot breathe",
+    "heavy bleeding",
+    "bleeding a lot",
+    "fainted",
+    "fainting",
+    "unconscious",
+    "seizure",
+    "stroke",
+    "face drooping",
+    "slurred speech",
+    "सीने में दर्द",
+    "छाती में दर्द",
+    "सांस नहीं",
+    "साँस नहीं",
+    "सांस लेने में तकलीफ",
+    "बेहोश",
+    "दौरा पड़",
+    "बहुत खून",
+    "छातीत दुखत",
+    "छातीत दुखणे",
+    "छातीत दुखतंय",
+    "श्वास घेता येत नाही",
+    "दम लागतो",
+    "बेशुद्ध",
+    "खूप रक्तस्राव",
+    "खूप रक्त"
   ],
-
   "departments": {
     "general_medicine": {
       "hint": "fever, cold, cough, body ache, stomach pain, vomiting, loose motions, weakness, BP, sugar, headache",
       "opd": 3,
-      "building":"A",
-      "label": { "en": "General Medicine", "mr": "जनरल मेडिसिन", "hi": "जनरल मेडिसिन" },
-      "doctor": { "en": "Dr. Aditya Sharma", "mr": "डॉ. आदित्य शर्मा", "hi": "डॉ. आदित्य शर्मा" }
+      "building": "A",
+      "label": {
+        "en": "General Medicine",
+        "mr": "सामान्य वैद्यकीय विभाग",
+        "hi": "सामान्य चिकित्सा विभाग"
+      },
+      "doctor": {
+        "en": "Dr. Aditya Sharma",
+        "mr": "डॉ. आदित्य शर्मा",
+        "hi": "डॉ. आदित्य शर्मा"
+      }
     },
     "pediatrics": {
       "hint": "child or baby under 12 years with any problem",
       "opd": 6,
-      "label": { "en": "Pediatrics", "mr": "बालरोग विभाग", "hi": "बाल रोग विभाग" },
-      "doctor": { "en": "Dr. Neha Joshi", "mr": "डॉ. नेहा जोशी", "hi": "डॉ. नेहा जोशी" }
+      "building": "A",
+      "label": {
+        "en": "Pediatrics",
+        "mr": "बालरोग विभाग",
+        "hi": "बाल रोग विभाग"
+      },
+      "doctor": {
+        "en": "Dr. Neha Joshi",
+        "mr": "डॉ. नेहा जोशी",
+        "hi": "डॉ. नेहा जोशी"
+      }
     },
     "orthopedics": {
       "hint": "bone, joint, back or knee pain, fracture, sprain, injury",
       "opd": 5,
-      "label": { "en": "Orthopedics", "mr": "हाडांचा विभाग", "hi": "हड्डी रोग विभाग" },
-      "doctor": { "en": "Dr. Amit Deshmukh", "mr": "डॉ. अमित देशमुख", "hi": "डॉ. अमित देशमुख" }
+      "building": "B",
+      "label": {
+        "en": "Orthopedics",
+        "mr": "हाडांचा विभाग",
+        "hi": "हड्डी रोग विभाग"
+      },
+      "doctor": {
+        "en": "Dr. Amit Deshmukh",
+        "mr": "डॉ. अमित देशमुख",
+        "hi": "डॉ. अमित देशमुख"
+      }
     },
     "gynecology": {
       "hint": "pregnancy, periods, women's health problems",
       "opd": 8,
-      "label": { "en": "Gynecology", "mr": "स्त्रीरोग विभाग", "hi": "स्त्री रोग विभाग" },
-      "doctor": { "en": "Dr. Sunita Kulkarni", "mr": "डॉ. सुनीता कुलकर्णी", "hi": "डॉ. सुनीता कुलकर्णी" }
+      "building": "A",
+      "label": {
+        "en": "Gynecology",
+        "mr": "स्त्रीरोग विभाग",
+        "hi": "स्त्री रोग विभाग"
+      },
+      "doctor": {
+        "en": "Dr. Sunita Kulkarni",
+        "mr": "डॉ. सुनीता कुलकर्णी",
+        "hi": "डॉ. सुनीता कुलकर्णी"
+      }
     },
     "ent": {
       "hint": "ear pain, nose problem, throat pain, hearing problem",
       "opd": 9,
-      "label": { "en": "ENT", "mr": "कान नाक घसा विभाग", "hi": "कान नाक गला विभाग" },
-      "doctor": { "en": "Dr. Prakash More", "mr": "डॉ. प्रकाश मोरे", "hi": "डॉ. प्रकाश मोरे" }
+      "building": "B",
+      "label": {
+        "en": "ENT",
+        "mr": "कान नाक घसा विभाग",
+        "hi": "कान नाक गला विभाग"
+      },
+      "doctor": {
+        "en": "Dr. Prakash More",
+        "mr": "डॉ. प्रकाश मोरे",
+        "hi": "डॉ. प्रकाश मोरे"
+      }
     },
     "eye": {
       "hint": "eye pain, redness, blurred vision",
       "opd": 10,
-      "label": { "en": "Eye", "mr": "नेत्ररोग विभाग", "hi": "नेत्र रोग विभाग" },
-      "doctor": { "en": "Dr. Meera Shah", "mr": "डॉ. मीरा शाह", "hi": "डॉ. मीरा शाह" }
+      "building": "B",
+      "label": {
+        "en": "Eye",
+        "mr": "नेत्ररोग विभाग",
+        "hi": "नेत्र रोग विभाग"
+      },
+      "doctor": {
+        "en": "Dr. Meera Shah",
+        "mr": "डॉ. मीरा शाह",
+        "hi": "डॉ. मीरा शाह"
+      }
     },
     "skin": {
       "hint": "rash, itching, skin infection, hair or nail problem",
       "opd": 11,
-      "label": { "en": "Skin", "mr": "त्वचारोग विभाग", "hi": "त्वचा रोग विभाग" },
-      "doctor": { "en": "Dr. Rahul Pawar", "mr": "डॉ. राहुल पवार", "hi": "डॉ. राहुल पवार" }
+      "building": "B",
+      "label": {
+        "en": "Skin",
+        "mr": "त्वचारोग विभाग",
+        "hi": "त्वचा रोग विभाग"
+      },
+      "doctor": {
+        "en": "Dr. Rahul Pawar",
+        "mr": "डॉ. राहुल पवार",
+        "hi": "डॉ. राहुल पवार"
+      }
     },
     "dental": {
       "hint": "toothache, gum problem, mouth ulcer",
       "opd": 12,
-      "label": { "en": "Dental", "mr": "दंतरोग विभाग", "hi": "दंत रोग विभाग" },
-      "doctor": { "en": "Dr. Sneha Gadgil", "mr": "डॉ. स्नेहा गाडगीळ", "hi": "डॉ. स्नेहा गाडगीळ" }
+      "building": "B",
+      "label": {
+        "en": "Dental",
+        "mr": "दंतरोग विभाग",
+        "hi": "दंत रोग विभाग"
+      },
+      "doctor": {
+        "en": "Dr. Sneha Gadgil",
+        "mr": "डॉ. स्नेहा गाडगीळ",
+        "hi": "डॉ. स्नेहा गाडगीळ"
+      }
     }
   }
 }

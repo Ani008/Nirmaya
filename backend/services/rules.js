@@ -25,8 +25,15 @@ function message(key, lang) {
   return rules.messages[normalizeLang(lang)][key];
 }
 
-function fill(template, values) {
-  return template.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
+const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
+const toDevanagari = (text) => String(text).replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
+
+function fill(template, values, lang) {
+  const text = template.replace(/\{(\w+)\}/g, (_, key) => {
+    if (values[key] === undefined) console.warn(`hospital-rules.json: unknown placeholder {${key}}`);
+    return values[key] ?? "";
+  });
+  return lang === "mr" ? toDevanagari(text) : text; // Marathi readers expect ३, not 3
 }
 
 // Build the numbered roadmap for one department in the patient's language.
@@ -38,18 +45,22 @@ function buildSlip(departmentId, langInput) {
 
   const values = {
     counter: hospital.counter[lang],
-    fee: hospital.caseFee,
-    opd: `${hospital.opdWord[lang]} ${dept.opd}`,
+    counterNo: hospital.counterNo,
+    caseFee: hospital.caseFee,
+    department: dept.label[lang],
+    opdWord: hospital.opdWord[lang],
+    opd: `${hospital.opdWord[lang]} ${dept.opd}`, // already contains the word OPD, so templates must not add it again
+    building: dept.building || "",
     doctor: dept.doctor[lang],
   };
 
   return {
     departmentId: id,
     department: dept.label[lang],
-    opd: values.opd,
+    opd: lang === "mr" ? toDevanagari(values.opd) : values.opd,
     doctor: values.doctor,
     counter: values.counter,
-    steps: rules.steps[lang].map((step) => fill(step, values)),
+    steps: rules.steps[lang].map((step) => fill(step, values, lang)),
   };
 }
 

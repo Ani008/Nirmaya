@@ -64,10 +64,12 @@ const DEMO_RESPONSES = {
       counter: "Registration Counter 1",
       steps: [
       "Please proceed to counter No. 3 and stand in the queue to collect your case paper.",
-      `Show your hospital card or file at counter No. 3. Pay the registration fee ₹${CASE_FEE} in cash and collect your case paper.`,
+      `Show your hospital card or file at counter No. 3.`,
+      `Pay the registration fee ₹${CASE_FEE} in cash and collect your case paper.`,
       "Proceed to OPD 3, Room/Department No. 2, Building A.",
       "Submit your hospital file to the OPD staff or attendant and wait for your token number to be called.",
-      "Meet Dr. Aditya Sharma when your number is called. Explain your symptoms and share any relevant medical history."
+      "Meet Dr. Aditya Sharma when your number is called.",
+      "Explain your symptoms and share any relevant medical history."
       ],
     },
   },

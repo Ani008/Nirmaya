@@ -6,7 +6,13 @@ const { departmentIds, departmentHints, DEFAULT_DEPARTMENT } = require("./rules"
 const log = require("./log");
 
 // Check the current free Flash model name in Google AI Studio and override it in .env if needed.
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+// Models are tried in order. If the first is overloaded (503) or out of quota (429), the next one answers.
+// Example .env:  GEMINI_MODEL=gemini-flash-lite-latest   GEMINI_MODEL_FALLBACKS=gemini-3.8-flash
+const MODEL = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
+const FALLBACK_MODELS = String(process.env.GEMINI_MODEL_FALLBACKS || "")
+  .split(",")
+  .map((m) => m.trim())
+  .filter((m) => m && m !== MODEL);
 const TIMEOUT_MS = 45000;
 
 const LANGUAGE_NAMES = { mr: "Marathi", hi: "Hindi", en: "English" };
@@ -168,10 +174,10 @@ async function checkGemini() {
   }
 }
 
-async function callGemini({ audioBase64, mimeType, lang }) {
+async function callGemini({ audioBase64, mimeType, lang, model = MODEL }) {
   return withTimeout(
     getClient().models.generateContent({
-      model: MODEL,
+      model,
       contents: [
         {
           role: "user",
@@ -185,10 +191,69 @@ async function callGemini({ audioBase64, mimeType, lang }) {
         responseMimeType: "application/json",
         responseSchema: SCHEMA,
         temperature: 0.1,
+        maxOutputTokens: 1500, // stops a runaway repeat loop from filling the screen
       },
     }),
     TIMEOUT_MS
   );
+}
+
+// Small models sometimes add stray notes after the real sentence, for example
+// "...असू शकतात।idan_age_gender_..._null_checked". Keep only the real sentence(s) so the patient never sees it.
+function cleanSentence(value) {
+  if (typeof value !== "string") return value;
+  let t = value.replace(/\s+/g, " ").trim();
+  // machine notes contain underscores. Cut at the last sentence end before the first one,
+  // or, if there is no sentence end before it, just drop that chunk.
+  const us = t.indexOf("_");
+  if (us !== -1) {
+    const head = t.slice(0, us);
+    const end = Math.max(head.lastIndexOf("."), head.lastIndexOf("।"), head.lastIndexOf("?"), head.lastIndexOf("!"));
+    t = end > 0 ? head.slice(0, end + 1) : head.replace(/\S*$/, "").trim();
+  }
+  // keep everything up to the last sentence end (. । ? !); anything after it is junk
+  const last = Math.max(t.lastIndexOf("."), t.lastIndexOf("।"), t.lastIndexOf("?"), t.lastIndexOf("!"));
+  if (last > 0) t = t.slice(0, last + 1);
+  // normalise the Hindi/Marathi full stop and stray spaces before it
+  t = t.replace(/\s+([।.?!])/g, "$1").trim();
+  return dedupeSentences(t, 300);
+}
+
+// Small models can get stuck repeating ("धन्यवाद। शुक्रिया। धन्यवाद। ..."). Keep each sentence once and cap the length.
+function dedupeSentences(text, maxChars) {
+  if (typeof text !== "string") return text;
+  const parts = text.match(/[^.।?!]+[.।?!]?/g) || [text];
+  const seen = new Set();
+  let out = "";
+  for (const part of parts) {
+    const key = part.trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    if ((out + " " + key).length > maxChars) break;
+    out += (out ? " " : "") + key;
+  }
+  return out.trim();
+}
+
+// true when the text is mostly the same few sentences over and over (a model loop, not real speech)
+function isLooping(text) {
+  if (typeof text !== "string" || text.length < 120) return false;
+  const parts = (text.match(/[^.।?!]+[.।?!]?/g) || []).map((p) => p.trim()).filter(Boolean);
+  return parts.length >= 8 && new Set(parts).size <= parts.length / 3;
+}
+
+function cleanResult(data) {
+  if (!data || typeof data !== "object") return data;
+  if (isLooping(data.transcript) || isLooping(data.summary)) {
+    data.intelligible = false; // treat a runaway loop as "could not hear", so the patient is asked to try again
+    data.transcript = "";
+    data.summary = "";
+    data.possibleCause = null;
+    return data;
+  }
+  data.summary = cleanSentence(data.summary);
+  if (data.possibleCause) data.possibleCause = cleanSentence(data.possibleCause) || null;
+  return data;
 }
 
 // Sends the audio file to Gemini and returns the parsed JSON. Throws an error with a .gemini
@@ -200,18 +265,35 @@ async function analyzeAudio({ filePath, mimeType, lang }) {
 
   let response;
   try {
-    try {
-      response = await callGemini({ audioBase64: audio.toString("base64"), mimeType: cleanMime, lang });
-    } catch (err) {
-      // Gemini sometimes answers 503 "overloaded". One quick retry usually fixes it.
-      if (err && err.status === 503) {
-        log.warn("Gemini is busy (503). Retrying once...");
-        await new Promise((r) => setTimeout(r, 1500));
-        response = await callGemini({ audioBase64: audio.toString("base64"), mimeType: cleanMime, lang });
-      } else {
+    const models = [MODEL, ...FALLBACK_MODELS];
+    let lastErr = null;
+    for (const model of models) {
+      try {
+        try {
+          response = await callGemini({ audioBase64: audio.toString("base64"), mimeType: cleanMime, lang, model });
+        } catch (err) {
+          // Gemini sometimes answers 503 "overloaded". One quick retry usually fixes it.
+          if (err && err.status === 503) {
+            log.warn(`${model} is busy (503). Retrying once...`);
+            await new Promise((r) => setTimeout(r, 1500));
+            response = await callGemini({ audioBase64: audio.toString("base64"), mimeType: cleanMime, lang, model });
+          } else {
+            throw err;
+          }
+        }
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        const status = err && err.status;
+        if (model !== models[models.length - 1] && (status === 503 || status === 429 || status === 404)) {
+          log.warn(`${model} failed (${status}). Trying ${models[models.indexOf(model) + 1]}...`);
+          continue;
+        }
         throw err;
       }
     }
+    if (lastErr) throw lastErr;
 
     const text = (response.text || "").trim();
     if (!text) {
@@ -228,7 +310,7 @@ async function analyzeAudio({ filePath, mimeType, lang }) {
     console.log(log.dim(text));
 
     try {
-      return JSON.parse(text);
+      return cleanResult(JSON.parse(text));
     } catch {
       const e = new Error("Gemini's answer was not valid JSON.");
       e.code = "GEMINI_BAD_JSON";
@@ -240,4 +322,4 @@ async function analyzeAudio({ filePath, mimeType, lang }) {
   }
 }
 
-module.exports = { analyzeAudio, checkGemini, explainGeminiError, geminiConfigured, MODEL };
+module.exports = { cleanSentence, analyzeAudio, checkGemini, explainGeminiError, geminiConfigured, MODEL };

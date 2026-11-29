@@ -46,3 +46,31 @@ export async function getHealth() {
     return null;
   }
 }
+
+export async function fetchSpeech(text, lang, persist, signal) {
+  let response;
+  try {
+    response = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, lang, persist }),
+      signal,
+    });
+  } catch {
+    throw new ApiError("NETWORK", "Could not reach the server.");
+  }
+
+  if (!response.ok) {
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      /* non-JSON error page */
+    }
+    throw new ApiError(data?.error || "SERVER_ERROR", data?.message || "Speech request failed");
+  }
+
+  const type = response.headers.get("content-type") || "";
+  if (!type.startsWith("audio/")) throw new ApiError("NOT_AUDIO", "The server did not return audio.");
+  return response.blob();
+}

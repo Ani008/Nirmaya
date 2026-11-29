@@ -5,6 +5,7 @@ const multer = require("multer");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const tts = require("./services/tts");
 
 const { analyzeAudio, checkGemini, geminiConfigured, MODEL } = require("./services/gemini");
 const log = require("./services/log");
@@ -12,7 +13,8 @@ const { normalizeLang, message, buildSlip, hasEmergencyKeyword } = require("./se
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+
+app.use(express.json({ limit: "20kb" }));
 
 // Demo setup: recordings are saved on disk in backend/uploads (git-ignored).
 // For real patients this should change to in-memory processing with no storage.
@@ -46,6 +48,26 @@ app.get("/", (_req, res) => res.send("Nirmaya API is running"));
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, geminiKeySet: geminiConfigured(), model: MODEL });
+});
+
+app.post("/tts", async (req, res) => {
+  const body = req.body || {};
+  try {
+    const result = await tts.getSpeech({
+      text: typeof body.text === "string" ? body.text : "",
+      lang: typeof body.lang === "string" ? body.lang : "",
+      persist: body.persist === true,
+      clientId: req.ip,
+    });
+    res.set({
+      "Content-Type": result.mime,
+      "Content-Length": result.buffer.length,
+      "Cache-Control": "no-store",
+    });
+    return res.send(result.buffer);
+  } catch (err) {
+    return res.status(err.status || 502).json({ error: err.code || "TTS_FAILED", message: err.message });
+  }
 });
 
 // POST /voice  (multipart form: "audio" file + "lang" = mr | hi | en)
