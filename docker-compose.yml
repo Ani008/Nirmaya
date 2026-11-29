@@ -13,6 +13,7 @@ services:
         required: false
     volumes:
       - ./backend/uploads:/app/uploads
+      - ./backend/tts-cache:/app/tts-cache
     restart: unless-stopped
 
   frontend:

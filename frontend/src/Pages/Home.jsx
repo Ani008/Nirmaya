@@ -14,7 +14,7 @@ import useRecorder from "../hooks/useRecorder";
 import { sendVoice, getHealth } from "../lib/api";
 import { getDemoResponse } from "../lib/demoResponse";
 import { DEMO_LINK } from "../config";
-import { speak, stopSpeaking } from "../lib/speech";
+import { speak, stopSpeaking, prefetchSpeech, unlockAudio } from "../lib/speech";
 import {
   LANGUAGES,
   DEFAULT_LANGUAGE,
@@ -99,7 +99,7 @@ export default function Home() {
   async function showResult(data, currentLang) {
     if (data.status === "emergency") {
       setEmergency(data.message);
-      speak(data.message, currentLang);
+      speak(data.message, currentLang, false, true); // fixed sentence: the server may keep its audio
     } else if (data.status === "ok") {
       addMessage({ from: "user", kind: "text", text: data.transcript });
       addMessage({
@@ -108,7 +108,10 @@ export default function Home() {
         summary: data.summary,
         possibleCause: data.possibleCause,
       });
+      // The summary describes this patient, so its audio is never stored on the server (persist=false)
       speak([data.summary, data.possibleCause].filter(Boolean).join(" "), currentLang);
+      // Fetch the first step's audio now so it starts right after the summary, without a gap
+      prefetchSpeech(data.slip?.steps?.[0], currentLang, true);
 
       setStep(2); // "Preparing your hospital map…"
       await sleep(MAP_PREP_MS);
@@ -124,7 +127,7 @@ export default function Home() {
     } else {
       // "no_speech" or "unrelated": the backend sends the exact sentence to show
       guideText(data.message);
-      speak(data.message, currentLang);
+      speak(data.message, currentLang, false, true);
     }
   }
 
@@ -152,6 +155,7 @@ export default function Home() {
   async function handleVoiceClick() {
     if (phase === "idle") {
       stopSpeaking();
+      unlockAudio(); // must run inside this tap, so the narration seconds later is allowed to play
       try {
         await start();
         setPhase("listening");
@@ -192,6 +196,7 @@ export default function Home() {
     const currentLang = lang;
     setNoticeCollapsed(true);
     stopSpeaking();
+    unlockAudio();
     try {
       setPhase("listening");
       await sleep(DEMO_LISTEN_MS);

@@ -14,6 +14,20 @@ the exact steps: registration counter, case paper, OPD room and doctor.
 4. The app shows the roadmap in chat and reads it aloud. Emergency words trigger a full-screen
    red alert.
 
+## Hindi and Marathi narration
+
+English is read by the phone's own voice. Hindi and Marathi are read by **Gemini text-to-speech**
+through the backend (`POST /tts`), because many phones have no Marathi voice installed.
+
+- Uses the same `GEMINI_API_KEY`. Settings (models, voice, style, format) are in `backend/.env.example`.
+- The hospital steps and system messages are fixed text, so their audio is generated once and kept in
+  `backend/tts-cache/`. Fill it ahead of time with `cd backend && npm run tts:warm` (32 sentences; safe to
+  re-run, it skips what is already cached and stops politely if the free quota runs out).
+- The patient's own summary is read live and is **never saved** on the server.
+- If the server voice is unavailable (no key, quota used up, offline, frontend-only deploy) the app
+  silently uses the phone's voice instead, preferring a Hindi voice when no Marathi voice exists.
+- If the first TTS model reaches its free daily quota, the next one in `GEMINI_TTS_MODELS` is used.
+
 ## Run with Docker (one command)
 
 ```

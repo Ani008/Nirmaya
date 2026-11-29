@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import StepCards from "./StepCards";
-import { speak } from "../lib/speech";
+import { speak, prefetchSpeech } from "../lib/speech";
 
 // The result slip: department, OPD room, doctor, then the steps as
 // Google Maps style cards (see StepCards.jsx).
@@ -14,15 +14,23 @@ export default function SlipCard({ slip, disclaimer, speakLabel, strings, lang }
 
   const finalText = () => `${strings.allDone} ${disclaimer}`;
 
+  // Steps and the closing line are fixed text, so the last argument (persist) is true:
+  // the server keeps their audio and they cost nothing after the first time.
   function handleActiveChange(index) {
     activeRef.current = index;
-    if (index === -1) speak(finalText(), lang);
-    else speak(slip.steps[index], lang, index === 0); // index 0: queue after the summary
+    if (index === -1) {
+      speak(finalText(), lang, false, true);
+      return;
+    }
+    speak(slip.steps[index], lang, index === 0, true); // index 0: queue after the summary
+    // Get the next card's audio ready while this one is being read
+    const next = index + 1 < slip.steps.length ? slip.steps[index + 1] : finalText();
+    prefetchSpeech(next, lang, true);
   }
 
   function handleSpeakAgain() {
     const index = activeRef.current;
-    speak(index === -1 ? finalText() : slip.steps[index], lang);
+    speak(index === -1 ? finalText() : slip.steps[index], lang, false, true);
   }
 
   return (

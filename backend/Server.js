@@ -9,10 +9,13 @@ const crypto = require("crypto");
 const { analyzeAudio, checkGemini, geminiConfigured, MODEL } = require("./services/gemini");
 const log = require("./services/log");
 const { normalizeLang, message, buildSlip, hasEmergencyKeyword } = require("./services/rules");
+const tts = require("./services/tts");
 
 const app = express();
+// Behind nginx (Docker) the real client address arrives in X-Forwarded-For. The speech rate limit needs it.
+app.set("trust proxy", 1);
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "20kb" }));
 
 // Demo setup: recordings are saved on disk in backend/uploads (git-ignored).
 // For real patients this should change to in-memory processing with no storage.
@@ -45,7 +48,35 @@ const MIN_AUDIO_BYTES = 2000;
 app.get("/", (_req, res) => res.send("Nirmaya API is running"));
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, geminiKeySet: geminiConfigured(), model: MODEL });
+  res.json({ ok: true, geminiKeySet: geminiConfigured(), model: MODEL, tts: tts.info().languages });
+});
+
+// POST /tts  (JSON: { text, lang: "hi" | "mr", persist?: boolean })
+// Returns audio (wav/mp3) read in a natural Hindi or Marathi voice by Gemini TTS.
+// persist=true keeps the audio on disk for fixed sentences. Patient-specific text is never saved.
+// On any error the app falls back to the phone's own voice, so the status codes below are informational.
+app.post("/tts", async (req, res) => {
+  const body = req.body || {};
+  const lang = typeof body.lang === "string" ? body.lang : "";
+  try {
+    const result = await tts.getSpeech({
+      text: typeof body.text === "string" ? body.text : "",
+      lang,
+      persist: body.persist === true,
+      clientId: req.ip,
+    });
+    res.set({
+      "Content-Type": result.mime,
+      "Content-Length": result.buffer.length,
+      "Cache-Control": "no-store",
+      "X-TTS-Cache": result.cache,
+    });
+    return res.send(result.buffer);
+  } catch (err) {
+    const status = err.status || 502;
+    if (!(err instanceof tts.TtsError)) log.fail(`TTS failed: ${err.message}`);
+    return res.status(status).json({ error: err.code || "TTS_FAILED", message: err.message });
+  }
 });
 
 // POST /voice  (multipart form: "audio" file + "lang" = mr | hi | en)
@@ -145,7 +176,9 @@ app.post("/voice", upload.single("audio"), async (req, res) => {
 app.use((err, _req, res, _next) => {
   console.error("Request error:", err.message);
   const tooLarge = err.code === "LIMIT_FILE_SIZE";
-  res.status(tooLarge ? 413 : 500).json({
+  // Body-parser errors (for example malformed JSON) carry their own 4xx status
+  const status = tooLarge ? 413 : err.status >= 400 && err.status < 500 ? err.status : 500;
+  res.status(status).json({
     error: tooLarge ? "AUDIO_TOO_LARGE" : "SERVER_ERROR",
     message: err.message,
   });
