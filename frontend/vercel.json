@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://nirmaya-backend.onrender.com/:path*" },
+    { "source": "/api/:path*", "destination": "https://nirmaya-backend-zj34.onrender.com/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
