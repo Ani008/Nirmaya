@@ -64,6 +64,24 @@ function buildSlip(departmentId, langInput) {
   };
 }
 
+// Steps for collecting medicines at the pharmacy, in the patient's language.
+// count = how many medicines were read from the prescription.
+function buildMedicineSteps(langInput, count) {
+  const lang = normalizeLang(langInput);
+  const pharmacy = rules.pharmacy;
+  const values = {
+    pharmacy: pharmacy.name[lang],
+    pharmacyCounterNo: pharmacy.counterNo,
+    pharmacyPlace: pharmacy.place[lang],
+    count,
+  };
+  return {
+    pharmacy: pharmacy.name[lang],
+    counter: lang === "mr" ? toDevanagari(pharmacy.counterNo) : String(pharmacy.counterNo),
+    steps: rules.medicineSteps[lang].map((step) => fill(step, values, lang)),
+  };
+}
+
 // Safety net that does not depend on the AI: scan what the patient said for emergency words.
 function hasEmergencyKeyword(...texts) {
   const haystack = texts.filter(Boolean).join(" ").toLowerCase();
@@ -76,6 +94,7 @@ module.exports = {
   departmentHints,
   message,
   buildSlip,
+  buildMedicineSteps,
   hasEmergencyKeyword,
   DEFAULT_DEPARTMENT,
 };

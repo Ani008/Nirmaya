@@ -7,9 +7,9 @@ const path = require("path");
 const crypto = require("crypto");
 const tts = require("./services/tts");
 
-const { analyzeAudio, checkGemini, geminiConfigured, MODEL } = require("./services/gemini");
+const { analyzeAudio, analyzePrescription, checkGemini, geminiConfigured, MODEL } = require("./services/gemini");
 const log = require("./services/log");
-const { normalizeLang, message, buildSlip, hasEmergencyKeyword } = require("./services/rules");
+const { normalizeLang, message, buildSlip, buildMedicineSteps, hasEmergencyKeyword } = require("./services/rules");
 
 const app = express();
 app.use(cors());
@@ -27,6 +27,12 @@ const EXTENSIONS = {
   "audio/mp4": "m4a",
   "audio/mpeg": "mp3",
   "audio/wav": "wav",
+  // prescription photos (medicine walkthrough)
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "image/heif": "heif",
 };
 
 const upload = multer({
@@ -34,7 +40,7 @@ const upload = multer({
     destination: UPLOAD_DIR,
     filename: (_req, file, cb) => {
       const mime = (file.mimetype || "").split(";")[0];
-      const ext = EXTENSIONS[mime] || "webm";
+      const ext = EXTENSIONS[mime] || (mime.startsWith("image/") ? "jpg" : "webm");
       cb(null, `${Date.now()}-${crypto.randomBytes(3).toString("hex")}.${ext}`);
     },
   }),
@@ -162,6 +168,77 @@ app.post("/voice", upload.single("audio"), async (req, res) => {
     slip: buildSlip(data.department, lang),
   });
 });
+
+// POST /medicines  (multipart form: "image" = prescription photo OR "audio" = what the doctor said,
+// plus "lang" = mr | hi | en). Gemini reads the medicine list; the pharmacy steps come from the rules file.
+app.post(
+  "/medicines",
+  upload.fields([
+    { name: "image", maxCount: 1 },
+    { name: "audio", maxCount: 1 },
+  ]),
+  async (req, res) => {
+    const lang = normalizeLang(req.body && req.body.lang);
+    const image = req.files?.image?.[0];
+    const audio = req.files?.audio?.[0];
+    const file = image || audio;
+    const source = image ? "image" : "audio";
+
+    if (!file) {
+      return res.status(400).json({ error: "NO_FILE", message: "Send a prescription photo ('image') or a recording ('audio')." });
+    }
+    if (image && !(image.mimetype || "").startsWith("image/")) {
+      return res.status(400).json({ error: "BAD_IMAGE", message: "The prescription must be a photo (jpg, png, webp or heic)." });
+    }
+
+    log.title("Medicines");
+    log.ok(`Saved ${file.filename} (${(file.size / 1024).toFixed(0)} KB, ${file.mimetype}, ${source}, lang=${lang})`);
+
+    if (!geminiConfigured()) {
+      log.fail("GEMINI_API_KEY is not set, so the prescription was saved but not read.");
+      return res.status(503).json({
+        error: "GEMINI_KEY_NOT_SET",
+        message: "Gemini API key not set. Add GEMINI_API_KEY to backend/.env and restart.",
+      });
+    }
+
+    if (source === "audio" && file.size < MIN_AUDIO_BYTES) {
+      log.warn(`Recording is only ${file.size} bytes. Too short to contain speech, not sent to Gemini.`);
+      return res.json({ status: "not_found", message: message("medicineNotFound", lang) });
+    }
+
+    const started = Date.now();
+    let data;
+    try {
+      data = await analyzePrescription({ filePath: file.path, mimeType: file.mimetype, lang, source });
+    } catch (err) {
+      const e = err.gemini || { code: "GEMINI_ERROR", problem: err.message, fix: "See the message above." };
+      log.fail(`Gemini failed [${e.code}]: ${e.problem}`);
+      log.hint(e.fix);
+      return res.status(502).json({ error: e.code, message: `${e.problem} ${e.fix}` });
+    }
+    log.ok(`Gemini answered in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+    log.detail("read", `"${data.transcript}"`);
+    log.detail("medicines", data.medicines.map((m) => m.name).join(", ") || "-");
+
+    if (!data.readable) {
+      log.warn("No medicines found. The app asks the patient to try again.");
+      return res.json({ status: "not_found", message: message("medicineNotFound", lang) });
+    }
+
+    const pharmacy = buildMedicineSteps(lang, data.medicines.length);
+    return res.json({
+      status: "ok",
+      source,
+      transcript: data.transcript,
+      medicines: data.medicines,
+      pharmacy: pharmacy.pharmacy,
+      counter: pharmacy.counter,
+      steps: pharmacy.steps,
+      disclaimer: message("medicineDisclaimer", lang),
+    });
+  }
+);
 
 // Express 5 error handler (for example: file too large)
 app.use((err, _req, res, _next) => {

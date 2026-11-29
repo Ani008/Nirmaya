@@ -9,15 +9,18 @@ import { speak } from "../lib/speech";
 // Voice: each card is read aloud when it becomes the current step. The first one
 // waits for the summary to finish, later ones start right after the previous tap.
 // "Speak again" repeats the current card.
-export default function SlipCard({ slip, disclaimer, speakLabel, strings, lang }) {
+// onAllDone (optional) fires once when the last card is confirmed (used to start the medicine walkthrough).
+export default function SlipCard({ slip, disclaimer, speakLabel, strings, lang, onAllDone }) {
   const activeRef = useRef(0);
 
   const finalText = () => `${strings.allDone} ${disclaimer}`;
 
   function handleActiveChange(index) {
     activeRef.current = index;
-    if (index === -1) speak(finalText(), lang);
-    else speak(slip.steps[index], lang, index === 0); // index 0: queue after the summary
+    if (index === -1) {
+      speak(finalText(), lang);
+      onAllDone?.();
+    } else speak(slip.steps[index], lang, index === 0); // index 0: queue after the summary
   }
 
   function handleSpeakAgain() {

@@ -174,28 +174,83 @@ async function checkGemini() {
   }
 }
 
-async function callGemini({ audioBase64, mimeType, lang, model = MODEL }) {
+// One generateContent call that must answer with JSON matching `schema`.
+async function callGemini({ parts, schema, model = MODEL, maxOutputTokens = 1500 }) {
   return withTimeout(
     getClient().models.generateContent({
       model,
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { inlineData: { mimeType, data: audioBase64 } },
-            { text: buildPrompt(lang) },
-          ],
-        },
-      ],
+      contents: [{ role: "user", parts }],
       config: {
         responseMimeType: "application/json",
-        responseSchema: SCHEMA,
+        responseSchema: schema,
         temperature: 0.1,
-        maxOutputTokens: 1500, // stops a runaway repeat loop from filling the screen
+        maxOutputTokens, // stops a runaway repeat loop from filling the screen
       },
     }),
     TIMEOUT_MS
   );
+}
+
+// Tries MODEL, then each fallback model, and returns the parsed JSON answer.
+// Throws an error with a .gemini field ({ code, problem, fix }).
+async function generateJson({ parts, schema, maxOutputTokens }) {
+  let response;
+  try {
+    const models = [MODEL, ...FALLBACK_MODELS];
+    let lastErr = null;
+    for (const model of models) {
+      try {
+        try {
+          response = await callGemini({ parts, schema, model, maxOutputTokens });
+        } catch (err) {
+          // Gemini sometimes answers 503 "overloaded". One quick retry usually fixes it.
+          if (err && err.status === 503) {
+            log.warn(`${model} is busy (503). Retrying once...`);
+            await new Promise((r) => setTimeout(r, 1500));
+            response = await callGemini({ parts, schema, model, maxOutputTokens });
+          } else {
+            throw err;
+          }
+        }
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        const status = err && err.status;
+        if (model !== models[models.length - 1] && (status === 503 || status === 429 || status === 404)) {
+          log.warn(`${model} failed (${status}). Trying ${models[models.indexOf(model) + 1]}...`);
+          continue;
+        }
+        throw err;
+      }
+    }
+    if (lastErr) throw lastErr;
+
+    const text = (response.text || "").trim();
+    if (!text) {
+      const reason =
+        response.promptFeedback?.blockReason ||
+        response.candidates?.[0]?.finishReason ||
+        "no text returned";
+      const e = new Error(`Gemini returned an empty answer (${reason}).`);
+      e.code = "GEMINI_EMPTY";
+      throw e;
+    }
+
+    log.ok("Gemini replied");
+    console.log(log.dim(text));
+
+    try {
+      return JSON.parse(text);
+    } catch {
+      const e = new Error("Gemini's answer was not valid JSON.");
+      e.code = "GEMINI_BAD_JSON";
+      throw e;
+    }
+  } catch (err) {
+    err.gemini = explainGeminiError(err);
+    throw err;
+  }
 }
 
 // Small models sometimes add stray notes after the real sentence, for example
@@ -262,64 +317,111 @@ async function analyzeAudio({ filePath, mimeType, lang }) {
   const cleanMime = cleanMimeType(mimeType);
   const audio = fs.readFileSync(filePath);
   log.step(`Sending ${(audio.length / 1024).toFixed(0)} KB of ${cleanMime} to Gemini (model: ${MODEL})...`);
-
-  let response;
-  try {
-    const models = [MODEL, ...FALLBACK_MODELS];
-    let lastErr = null;
-    for (const model of models) {
-      try {
-        try {
-          response = await callGemini({ audioBase64: audio.toString("base64"), mimeType: cleanMime, lang, model });
-        } catch (err) {
-          // Gemini sometimes answers 503 "overloaded". One quick retry usually fixes it.
-          if (err && err.status === 503) {
-            log.warn(`${model} is busy (503). Retrying once...`);
-            await new Promise((r) => setTimeout(r, 1500));
-            response = await callGemini({ audioBase64: audio.toString("base64"), mimeType: cleanMime, lang, model });
-          } else {
-            throw err;
-          }
-        }
-        lastErr = null;
-        break;
-      } catch (err) {
-        lastErr = err;
-        const status = err && err.status;
-        if (model !== models[models.length - 1] && (status === 503 || status === 429 || status === 404)) {
-          log.warn(`${model} failed (${status}). Trying ${models[models.indexOf(model) + 1]}...`);
-          continue;
-        }
-        throw err;
-      }
-    }
-    if (lastErr) throw lastErr;
-
-    const text = (response.text || "").trim();
-    if (!text) {
-      const reason =
-        response.promptFeedback?.blockReason ||
-        response.candidates?.[0]?.finishReason ||
-        "no text returned";
-      const e = new Error(`Gemini returned an empty answer (${reason}).`);
-      e.code = "GEMINI_EMPTY";
-      throw e;
-    }
-
-    log.ok("Gemini replied");
-    console.log(log.dim(text));
-
-    try {
-      return cleanResult(JSON.parse(text));
-    } catch {
-      const e = new Error("Gemini's answer was not valid JSON.");
-      e.code = "GEMINI_BAD_JSON";
-      throw e;
-    }
-  } catch (err) {
-    err.gemini = explainGeminiError(err);
-    throw err;
-  }
+  const data = await generateJson({
+    parts: [
+      { inlineData: { mimeType: cleanMime, data: audio.toString("base64") } },
+      { text: buildPrompt(lang) },
+    ],
+    schema: SCHEMA,
+  });
+  return cleanResult(data);
 }
 
-module.exports = { cleanSentence, analyzeAudio, checkGemini, explainGeminiError, geminiConfigured, MODEL };
+// ---------------------------------------------------------------------------
+// Medicines: read the prescription (a photo) or what the patient says the doctor told them
+// (a recording). Gemini only copies what is there; it never suggests or changes a medicine.
+
+function buildPrescriptionPrompt(lang, source) {
+  const language = LANGUAGE_NAMES[lang] || "English";
+  const input =
+    source === "image"
+      ? "The image is a photo of a doctor's prescription from a government hospital in India. It may be handwritten."
+      : "The audio is a patient (or family member) repeating what the doctor told them about their medicines, in Marathi, Hindi, English, or a mix.";
+  return `You read prescriptions for patients. ${input}
+
+Return JSON only. Rules:
+- Copy ONLY what is written or said. Never invent, add, remove, or change a medicine, dose, or timing.
+- Do NOT give medical advice. If something is not written or said, use null (or false).
+- readable: false if you cannot read/hear it, or it is not about medicines at all.
+- medicines: one item per medicine, in the order given.
+  - name: medicine name and strength exactly as written/said, in Latin letters, for example "Paracetamol 500 mg". Keep the form if given (Tab, Syp, Cap).
+  - dosage: amount for each time, in ${language}, for example "1 tablet", "5 ml", "half tablet". null if not given.
+  - morning / afternoon / night: true when it is taken at that time. Read patterns like 1-0-1 (morning and night), 1-1-1, 0-0-1, OD (once a day: morning unless written for night), BD/BID (morning and night), TDS/TID (all three), HS (night). If no timing is given, all false.
+  - food: "before" or "after" food when written (AC = before, PC = after), "with" if with food, otherwise null.
+  - days: number of days as a number (1 week = 7), or null.
+  - asNeeded: true only for SOS / "only when needed" / "only if fever".
+  - notes: other short instructions in ${language} (for example "apply on the skin"), or null.
+- transcript: what you read or heard, short, in the original language.`;
+}
+
+const PRESCRIPTION_SCHEMA = {
+  type: "object",
+  properties: {
+    readable: { type: "boolean" },
+    transcript: { type: "string" },
+    medicines: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          dosage: { type: "string", nullable: true },
+          morning: { type: "boolean" },
+          afternoon: { type: "boolean" },
+          night: { type: "boolean" },
+          food: { type: "string", enum: ["before", "after", "with"], nullable: true },
+          days: { type: "number", nullable: true },
+          asNeeded: { type: "boolean" },
+          notes: { type: "string", nullable: true },
+        },
+        required: ["name", "morning", "afternoon", "night", "asNeeded"],
+      },
+    },
+  },
+  required: ["readable", "medicines", "transcript"],
+};
+
+const clip = (value, max) =>
+  typeof value === "string" && value.trim() ? value.replace(/\s+/g, " ").trim().slice(0, max) : null;
+
+// Drops empty rows and caps lengths, so a confused model answer never breaks the table.
+function cleanPrescription(data) {
+  const medicines = (Array.isArray(data?.medicines) ? data.medicines : [])
+    .map((m) => ({
+      name: clip(m?.name, 80),
+      dosage: clip(m?.dosage, 40),
+      morning: m?.morning === true,
+      afternoon: m?.afternoon === true,
+      night: m?.night === true,
+      food: ["before", "after", "with"].includes(m?.food) ? m.food : null,
+      days: Number.isFinite(m?.days) && m.days > 0 && m.days <= 365 ? Math.round(m.days) : null,
+      asNeeded: m?.asNeeded === true,
+      notes: clip(m?.notes, 120),
+    }))
+    .filter((m) => m.name)
+    .slice(0, 20);
+  return {
+    readable: data?.readable === true && medicines.length > 0,
+    transcript: clip(data?.transcript, 600) || "",
+    medicines,
+  };
+}
+
+// source: "image" (prescription photo) or "audio" (patient repeating the doctor's words)
+async function analyzePrescription({ filePath, mimeType, lang, source }) {
+  const fallback = source === "image" ? "image/jpeg" : "audio/webm";
+  const cleanMime = (mimeType || fallback).split(";")[0].trim() || fallback;
+  const file = fs.readFileSync(filePath);
+  log.step(`Sending ${(file.length / 1024).toFixed(0)} KB ${source} (${cleanMime}) to Gemini for medicines (model: ${MODEL})...`);
+  const data = await generateJson({
+    parts: [
+      { inlineData: { mimeType: cleanMime, data: file.toString("base64") } },
+      { text: buildPrescriptionPrompt(lang, source) },
+    ],
+    schema: PRESCRIPTION_SCHEMA,
+    maxOutputTokens: 3000,
+  });
+  return cleanPrescription(data);
+}
+
+module.exports = { cleanSentence, analyzeAudio, analyzePrescription, cleanPrescription, checkGemini, explainGeminiError, geminiConfigured, MODEL };

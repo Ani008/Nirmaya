@@ -129,7 +129,7 @@ export default function DemoPanel({ strings, onAnalyse }) {
         {showMissing ? (
           <div className="rounded-2xl border border-dashed border-white/15 px-3 py-3 text-sm text-neutral-400">
             <p>{strings.demoMissing}</p>
-            <p className="mt-1 break-all text-xs text-neutral-500">frontend/public/demo/demo-recording.webm</p>
+            <p className="mt-1 break-all text-xs text-neutral-500">frontend/public{DEMO_AUDIO_SRC}</p>
           </div>
         ) : (
           <AudioPlayer key={src} src={src} onMissing={() => !usingUpload && setDemoMissing(true)} />

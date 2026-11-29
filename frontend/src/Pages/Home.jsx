@@ -11,6 +11,7 @@ import ApiKeyNotice from "../Components/ApiKeyNotice";
 import DemoPanel from "../Components/DemoPanel";
 import EmergencyAlert from "../Components/EmergencyAlert";
 import NarrationStatus from "../Components/NarrationStatus";
+import MedicineModule from "../Components/MedicineModule";
 import useRecorder from "../hooks/useRecorder";
 import { sendVoice, getHealth } from "../lib/api";
 import { getDemoResponse } from "../lib/demoResponse";
@@ -54,6 +55,7 @@ export default function Home() {
   const [mode, setMode] = useState("live"); // "live" | "demo" (demo only matters while keyMissing)
   const [noticeCollapsed, setNoticeCollapsed] = useState(false); // notice shrinks to an icon after "Analyse"
   const [menuOpen, setMenuOpen] = useState(false);
+  const [medBusy, setMedBusy] = useState(false); // medicine walkthrough is recording or waiting for Gemini
   const { start, stop } = useRecorder();
   const scrollRef = useRef(null);
   const t = STRINGS[lang];
@@ -92,12 +94,29 @@ export default function Home() {
     setMessages((prev) => [...prev, { id: ++messageCounter, ...message }]);
   }
 
+  function scrollToBottom() {
+    requestAnimationFrame(() =>
+      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
+    );
+  }
+
+  // Last hospital step confirmed: add the medicine walkthrough once for that slip.
+  function startMedicines(slipId, medLang, demo) {
+    setMessages((prev) =>
+      prev.some((m) => m.kind === "medicine" && m.slipId === slipId)
+        ? prev
+        : [...prev, { id: ++messageCounter, from: "guide", kind: "medicine", slipId, lang: medLang, demo }]
+    );
+  }
+
   function guideText(text) {
     addMessage({ from: "guide", kind: "text", text });
   }
 
   // Renders a /api/voice style result (live from the backend, or the predefined demo one).
-  async function showResult(data, currentLang) {
+  // withMedicine: offer the medicine walkthrough after the last step.
+  // demo: the medicine step uses the reference prescription photo and a predefined answer too.
+  async function showResult(data, currentLang, { withMedicine = false, demo = false } = {}) {
     if (data.status === "emergency") {
       setEmergency(data.message);
       speak(data.message, currentLang, false, true); // fixed sentence: the server may keep its audio
@@ -123,6 +142,8 @@ export default function Home() {
         slip: data.slip,
         disclaimer: data.disclaimer,
         lang: currentLang,
+        withMedicine,
+        demo,
       });
       // each step card is narrated by SlipCard as it appears
     } else {
@@ -138,7 +159,7 @@ export default function Home() {
     try {
       if (!blob || blob.size === 0) throw new Error("EMPTY_RECORDING");
       const data = await sendVoice(blob, currentLang);
-      await showResult(data, currentLang);
+      await showResult(data, currentLang, { withMedicine: true });
     } catch (err) {
       console.error("Voice request failed:", err);
       if (err.code === "GEMINI_KEY_NOT_SET") {
@@ -154,6 +175,7 @@ export default function Home() {
   }
 
   async function handleVoiceClick() {
+    if (medBusy) return; // the medicine walkthrough is using the microphone
     if (phase === "idle") {
       stopSpeaking();
       unlockAudio(); // must run inside this tap, so the narration seconds later is allowed to play
@@ -175,7 +197,7 @@ export default function Home() {
 
   // "New" in the menu: clear the conversation and go back to the start screen
   function handleNew() {
-    if (phase !== "idle") return;
+    if (phase !== "idle" || medBusy) return;
     stopSpeaking();
     setMessages([]);
     setEmergency(null);
@@ -204,7 +226,7 @@ export default function Home() {
       setStep(0);
       setPhase("processing"); // the existing effect moves step 0 -> 1 after STEP_DURATION_MS
       await sleep(DEMO_THINK_MS);
-      await showResult(getDemoResponse(currentLang), currentLang);
+      await showResult(getDemoResponse(currentLang), currentLang, { withMedicine: true, demo: true });
     } finally {
       setPhase("idle");
       setStep(0);
@@ -273,6 +295,19 @@ export default function Home() {
                   speakLabel={STRINGS[m.lang].speakAgain}
                   strings={STRINGS[m.lang]}
                   lang={m.lang}
+                  onAllDone={m.withMedicine ? () => startMedicines(m.id, m.lang, m.demo) : undefined}
+                />
+              );
+            }
+            if (m.kind === "medicine") {
+              return (
+                <MedicineModule
+                  key={m.id}
+                  strings={STRINGS[m.lang]}
+                  lang={m.lang}
+                  onBusyChange={setMedBusy}
+                  onGrow={scrollToBottom}
+                  demo={m.demo}
                 />
               );
             }
@@ -303,14 +338,14 @@ export default function Home() {
           value={lang}
           onChange={setLang}
           label={t.languageGroup}
-          disabled={phase !== "idle"}
+          disabled={phase !== "idle" || medBusy}
         />
         {demoActive && phase === "idle" ? (
           // After "Analyse" the panel stays hidden; tapping the amber icon (top right) brings it back
           noticeCollapsed ? null : <DemoPanel strings={t} onAnalyse={handleDemoAnalyse} />
         ) : (
           <VoiceButton
-            status={phase}
+            status={medBusy && phase === "idle" ? "processing" : phase}
             idleLabel={t.tapToSpeak}
             listeningLabel={t.listening}
             onClick={demoActive ? undefined : handleVoiceClick}
@@ -322,7 +357,7 @@ export default function Home() {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         onNew={handleNew}
-        newDisabled={phase !== "idle"}
+        newDisabled={phase !== "idle" || medBusy}
         strings={t}
       />
 

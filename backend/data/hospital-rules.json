@@ -38,20 +38,63 @@
       "आपका नंबर आने पर {doctor} से मिलें। उन्हें अपनी तकलीफ के बारे में बताएं और पहले की कोई बीमारी या इलाज हो तो वह भी बताएं।"
     ]
   },
+  "pharmacy": {
+    "_note": "Medicine walkthrough (shown after the hospital steps). Placeholders: {pharmacy} {pharmacyCounterNo} {pharmacyPlace} {count}. Gemini only reads the medicine list; these steps always come from here.",
+    "counterNo": 2,
+    "name": {
+      "en": "Hospital Medical Store",
+      "mr": "हॉस्पिटल मेडिकल स्टोअर",
+      "hi": "अस्पताल मेडिकल स्टोर"
+    },
+    "place": {
+      "en": "the ground floor, near the main gate",
+      "mr": "तळमजल्यावर, मुख्य गेटजवळ",
+      "hi": "ग्राउंड फ्लोर पर, मुख्य गेट के पास"
+    }
+  },
+  "medicineSteps": {
+    "en": [
+      "Go to the {pharmacy}, counter No. {pharmacyCounterNo}, on {pharmacyPlace}. Keep your prescription and case paper ready.",
+      "Show your prescription to the chemist and ask for the {count} medicines written on it.",
+      "Before leaving the counter, check that every medicine name and quantity matches the prescription.",
+      "Pay at the counter if there is a charge, and keep the bill or receipt safely.",
+      "Ask the chemist to explain when and how to take each medicine. Your medicine timetable is ready next."
+    ],
+    "mr": [
+      "{pharmacyPlace} असलेल्या {pharmacy}, काउंटर क्रमांक {pharmacyCounterNo} वर जा. तुमचे प्रिस्क्रिप्शन आणि केस पेपर तयार ठेवा.",
+      "केमिस्टला तुमचे प्रिस्क्रिप्शन दाखवा आणि त्यावर लिहिलेली सर्व {count} औषधे मागा.",
+      "काउंटर सोडण्यापूर्वी प्रत्येक औषधाचे नाव आणि संख्या प्रिस्क्रिप्शनशी जुळते का ते तपासा.",
+      "पैसे लागत असल्यास काउंटरवर भरा आणि बिल किंवा पावती जपून ठेवा.",
+      "प्रत्येक औषध कधी आणि कसे घ्यायचे ते केमिस्टकडून समजून घ्या. तुमचे औषधांचे वेळापत्रक पुढे तयार आहे."
+    ],
+    "hi": [
+      "{pharmacyPlace} {pharmacy}, काउंटर नंबर {pharmacyCounterNo} पर जाएं। अपना पर्चा और केस पेपर तैयार रखें।",
+      "केमिस्ट को अपना पर्चा दिखाएं और उस पर लिखी सभी {count} दवाइयाँ मांगें।",
+      "काउंटर छोड़ने से पहले जांच लें कि हर दवा का नाम और मात्रा पर्चे से मेल खाती है।",
+      "अगर पैसे लगते हैं तो काउंटर पर भुगतान करें और बिल या रसीद संभाल कर रखें।",
+      "केमिस्ट से समझें कि हर दवा कब और कैसे लेनी है। आपकी दवाइयों की समय-सारणी आगे तैयार है।"
+    ]
+  },
   "messages": {
     "en": {
+      "medicineNotFound": "I could not find any medicines. Please speak again slowly, or take a clearer photo of the prescription.",
+      "medicineDisclaimer": "This timetable is made from your prescription. Always follow your doctor's and chemist's instructions.",
       "noSpeech": "I could not hear you well. Please tap and speak again, closer to the phone.",
       "unrelated": "I help with hospital visits. Please tell me how you feel.",
       "emergency": "Go to the Emergency department now.",
       "disclaimer": "This is a guide. The doctor will examine you."
     },
     "mr": {
+      "medicineNotFound": "मला कोणतीही औषधे सापडली नाहीत. कृपया हळू पुन्हा बोला किंवा प्रिस्क्रिप्शनचा अधिक स्पष्ट फोटो घ्या.",
+      "medicineDisclaimer": "हे वेळापत्रक तुमच्या प्रिस्क्रिप्शनवरून बनवले आहे. नेहमी डॉक्टर आणि केमिस्ट यांच्या सूचनांचे पालन करा.",
       "noSpeech": "मला तुमचे बोलणे नीट ऐकू आले नाही. कृपया पुन्हा टॅप करा आणि फोनच्या जवळ बोला.",
       "unrelated": "मी हॉस्पिटल भेटीत मदत करतो. कृपया तुम्हाला कसे वाटते ते सांगा.",
       "emergency": "आत्ताच आपत्कालीन विभागात जा.",
       "disclaimer": "हे फक्त मार्गदर्शन आहे. डॉक्टर तुमची तपासणी करतील."
     },
     "hi": {
+      "medicineNotFound": "मुझे कोई दवा नहीं मिली। कृपया धीरे-धीरे फिर से बोलें, या पर्चे की साफ़ फोटो लें।",
+      "medicineDisclaimer": "यह समय-सारणी आपके पर्चे से बनाई गई है। हमेशा डॉक्टर और केमिस्ट की सलाह मानें।",
       "noSpeech": "मुझे आपकी आवाज़ ठीक से सुनाई नहीं दी। कृपया फिर से टैप करें और फोन के पास बोलें।",
       "unrelated": "मैं अस्पताल की यात्रा में मदद करता हूँ। कृपया बताइए आप कैसा महसूस कर रहे हैं।",
       "emergency": "अभी आपातकालीन विभाग में जाइए।",
