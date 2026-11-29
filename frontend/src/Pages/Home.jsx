@@ -15,7 +15,7 @@ import MedicineModule from "../Components/MedicineModule";
 import useRecorder from "../hooks/useRecorder";
 import { sendVoice, getHealth } from "../lib/api";
 import { getDemoResponse } from "../lib/demoResponse";
-import { DEMO_LINK } from "../config";
+import { DEMO_LINK, LIVE_APP_URL, liveAppIsElsewhere } from "../config";
 import { speak, stopSpeaking, prefetchSpeech, unlockAudio } from "../lib/speech";
 import {
   LANGUAGES,
@@ -52,7 +52,9 @@ export default function Home() {
   const [messages, setMessages] = useState([]);
   const [emergency, setEmergency] = useState(null); // emergency message text, or null
   const [keyMissing, setKeyMissing] = useState(false); // backend has no Gemini API key
-  const [mode, setMode] = useState("live"); // "live" | "demo" (demo only matters while keyMissing)
+  // When the live app is hosted elsewhere (see LIVE_APP_URL), start in demo mode: "Live app" is then a link.
+  const [liveElsewhere] = useState(liveAppIsElsewhere);
+  const [mode, setMode] = useState(() => (liveElsewhere ? "demo" : "live")); // "live" | "demo" (demo only matters while keyMissing)
   const [noticeCollapsed, setNoticeCollapsed] = useState(false); // notice shrinks to an icon after "Analyse"
   const [menuOpen, setMenuOpen] = useState(false);
   const [medBusy, setMedBusy] = useState(false); // medicine walkthrough is recording or waiting for Gemini
@@ -205,6 +207,15 @@ export default function Home() {
     setMenuOpen(false);
   }
 
+  // "Live app" in the yellow notice: go to the deployed app when this copy has no key (e.g. Docker)
+  function handleModeChange(nextMode) {
+    if (nextMode === "live" && liveElsewhere) {
+      window.location.assign(LIVE_APP_URL);
+      return;
+    }
+    setMode(nextMode);
+  }
+
   function closeEmergency() {
     stopSpeaking();
     setEmergency(null);
@@ -251,7 +262,8 @@ export default function Home() {
       {keyMissing && !noticeCollapsed && (
         <ApiKeyNotice
           mode={mode}
-          onModeChange={setMode}
+          onModeChange={handleModeChange}
+          liveExternal={liveElsewhere}
           disabled={phase !== "idle"}
           demoLink={DEMO_LINK}
           strings={t}

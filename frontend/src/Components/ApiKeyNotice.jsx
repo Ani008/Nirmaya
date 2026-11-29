@@ -29,8 +29,9 @@ export default function ApiKeyNotice({
   strings,
   collapsed = false,
   onExpand,
+  liveExternal = false, // "Live app" opens the deployed app (LIVE_APP_URL) instead of switching mode
 }) {
-  const labels = { live: strings.modeLive, demo: strings.modeDemo };
+  const labels = { live: liveExternal ? `${strings.modeLive} ↗` : strings.modeLive, demo: strings.modeDemo };
 
   if (collapsed) {
     return (

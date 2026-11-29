@@ -20,11 +20,18 @@ the exact steps: registration counter, case paper, OPD room and doctor.
 docker compose up --build
 ```
 
-Open http://localhost:8080. The app starts without any secret keys. To enable voice
-understanding, copy `backend/.env.example` to `backend/.env`, set `GEMINI_API_KEY`, and
-restart. Without a key the app shows a "key not set" message when you try to speak.
+Open http://localhost:8080. No `.env` file or secret key is needed. Without a Gemini key
+the app opens normally and shows a yellow **"API key not configured"** notice:
 
-Docker starts two containers: the web app (nginx) and the API. Nothing needs to be configured.
+- **Demo recording** (selected by default) plays a sample patient recording and walks through
+  the full flow (hospital steps, prescription, medicine timetable) with a predefined answer.
+- **Live app ↗** opens the deployed version of the app (set `LIVE_APP_URL` in
+  `frontend/src/config.js`).
+
+To enable live voice understanding in Docker, copy `.env.example` to `.env` (in the repo root),
+paste your key after `GEMINI_API_KEY=`, and run `docker compose up --build` again.
+
+Docker starts two containers: the web app (nginx, port 8080) and the API. Nothing needs to be configured.
 Every recording is saved as an audio file in `backend/uploads/`, even when no Gemini key is set.
 
 **On a phone:** browsers only allow the microphone on `https://` or `localhost`. Put the phone on the

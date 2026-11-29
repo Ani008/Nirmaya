@@ -2,15 +2,17 @@
 # Then open http://localhost:8080   (this laptop)
 #       or  https://<this-laptop-ip>:8443   (a phone on the same Wi-Fi; accept the certificate warning once)
 #
-# No setup is needed to start. To enable voice understanding, create backend/.env
-# (copy backend/.env.example) and set GEMINI_API_KEY. Without it the app still saves every
-# recording in backend/uploads and shows "key not set".
+# No setup or .env file is needed. Without a Gemini key the app opens normally and shows the
+# yellow "API key not configured" notice with a demo mode. To enable live voice understanding,
+# copy .env.example to .env (next to this file), set GEMINI_API_KEY, and run the command again.
 services:
   backend:
     build: ./backend
-    env_file:
-      - path: ./backend/.env
-        required: false
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-lite-latest}
+      GEMINI_MODEL_FALLBACKS: ${GEMINI_MODEL_FALLBACKS:-}
+      PORT: 5000
     volumes:
       - ./backend/uploads:/app/uploads
     restart: unless-stopped
