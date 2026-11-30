@@ -1,7 +1,7 @@
 // Settings the owner can change without touching any component.
 
 // Link shown under the "API key not configured" notice. Replace with your real demo video link.
-export const DEMO_LINK = "https://example.com/nirmaya-demo";
+export const DEMO_LINK = "https://youtu.be/S9VfBHkFgvc?si=jfjgVYttu45oY4-8";
 
 // Sample recording played in the "Demo recording" tab. The file lives in frontend/public/demo/.
 // MP3 plays in every browser (Safari/iPhone cannot play the .webm files Chrome records).
