@@ -8,7 +8,7 @@ OPD room, doctor, and finally the hospital medical store.
 | | |
 |---|---|
 | Live app | https://nirmaya08.vercel.app/ |
-| Demo video (3 min) | **[ADD YOUR YOUTUBE LINK HERE]** |
+| Demo video (3 min) | https://youtu.be/S9VfBHkFgvc?si=jfjgVYttu45oY4-8 |
 | Team | Team Diet Code |
 
 ---
